@@ -8,7 +8,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import FlowResult
+from homeassistant.config_entries import ConfigFlowResult
 
 from .const import (
     CONF_EMAIL,
@@ -41,7 +41,7 @@ class MyQCommunityConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Ask for credentials and start the login."""
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -76,7 +76,7 @@ class MyQCommunityConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_mfa(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Ask for the one-time code sent by SMS or email."""
         errors: dict[str, str] = {}
         description_placeholders = {"destination": self._mfa_destination()}
@@ -115,7 +115,7 @@ class MyQCommunityConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return str(value)
         return "your phone or email"
 
-    def _finish(self, token: Token) -> FlowResult:
+    def _finish(self, token: Token) -> ConfigFlowResult:
         """Store the token and create (or update) the entry."""
         data = {CONF_EMAIL: self._email, "token": token.to_dict()}
         if self._existing_entry is not None:
@@ -127,7 +127,7 @@ class MyQCommunityConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_reauth(
         self, entry_data: dict[str, Any]
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Start re-authentication when the refresh token stops working."""
         self._existing_entry = self._get_reauth_entry()
         self._email = entry_data.get(CONF_EMAIL, "")
@@ -151,7 +151,7 @@ class MyQCommunityOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Manage the options."""
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
@@ -168,4 +168,5 @@ class MyQCommunityOptionsFlow(config_entries.OptionsFlow):
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)
+
 
