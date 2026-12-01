@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.helpers.device_info import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -69,4 +69,5 @@ class MyQCommunityEntity(CoordinatorEntity[MyQCommunityCoordinator]):
             attrs["device_type"] = device.type
             attrs["device_family"] = device.family
         return attrs
+
 
