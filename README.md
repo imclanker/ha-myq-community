@@ -1,1 +1,67 @@
-# ha-myq-community
+# myQ Community for Home Assistant
+
+A Home Assistant custom integration (HACS-ready) that controls **myQ Community** gates, lobby/building doors, access panels, and smart locks using the reverse-engineered [myq-community-client](https://github.com/Jxck-S/myq-community-client) Python library.
+
+> ⚠️ This is for **myQ Community** (the app residents use for apartment/community gates and access panels), **not** the consumer myQ app for personal garage door openers.
+
+## Features
+
+- Guided setup with email + password, including **SMS/email one-time code (MFA)** support
+- Fully headless after first login: the refresh token is persisted and rotated automatically
+- One **Open button** per gate/door (great for dashboards and automations)
+- One **lock entity** per device (unlock/open supported; the myQ Community API has no remote close)
+- One **online sensor** per device
+- Multiple communities and all device families supported (routing handled by the client library)
+- Adjustable polling interval (options flow)
+
+## Installation
+
+### HACS (recommended)
+
+1. In Home Assistant, open **HACS → (⋮) Custom repositories**
+2. Add this repository with category **Integration**
+3. Find **myQ Community** in HACS and download it
+4. Restart Home Assistant
+
+### Manual
+
+Copy `custom_components/myq_community/` into `config/custom_components/` and restart Home Assistant.
+
+## Configuration
+
+1. Go to **Settings → Devices & services → Add integration**
+2. Search for **myQ Community**
+3. Enter your myQ Community email and password
+4. If your account uses MFA, enter the one-time code that was sent to you
+5. Your gates, doors, and locks appear as devices with a lock entity, an Open button, and an online sensor
+
+The first successful login stores a refresh token. Home Assistant restarts afterward are fully headless, with no password prompt and no MFA. If the token ever stops working, the integration shows a re-authentication prompt in the integration card.
+
+### Options
+
+- **Polling interval** (30-3600 seconds, default 120): how often device status is refreshed. Opening a device always happens immediately.
+
+## Entities
+
+| Platform | Entity | Purpose |
+| --- | --- | --- |
+| `button` | *Open* | One tap to open the gate/door (use in dashboards and automations) |
+| `lock` | device | `lock.unlock` service to open; state shown best-effort |
+| `binary_sensor` | *Online* | Device connectivity |
+
+## Troubleshooting
+
+- **Setup fails with "cannot connect"**: the myQ Community cloud may be down; retry in a minute.
+- **"Invalid one-time code"**: codes expire quickly; request a new one and re-enter it.
+- **Integration asks to re-authenticate**: log in once more; the new refresh token is saved automatically.
+- Enable debug logs with:
+  ```yaml
+  logger:
+    logs:
+      custom_components.myq_community: debug
+  ```
+
+## Disclaimer
+
+Unofficial and not affiliated with or endorsed by Chamberlain Group / myQ. Use only with your own account and devices. This integration is provided under the MIT license.
+
