@@ -1,6 +1,6 @@
 # myQ Community for Home Assistant
 
-A Home Assistant custom integration (HACS-ready) that controls **myQ Community** gates, lobby/building doors, access panels, and smart locks using the reverse-engineered [myq-community-client](https://github.com/Jxck-S/myq-community-client) Python library.
+A Home Assistant custom integration (HACS-ready) that controls **myQ Community** gates, lobby/building doors, access panels, and smart locks using the reverse-engineered [myq-community-client](https://github.com/Jxck-S/myq-community-client) Python library, which is vendored inside the integration (`custom_components/myq_community/myqcommunity/`, MIT licensed) so no extra pip or git dependencies are needed.
 
 > ⚠️ This is for **myQ Community** (the app residents use for apartment/community gates and access panels), **not** the consumer myQ app for personal garage door openers.
 

@@ -4,13 +4,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import myqcommunity
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
-from myqcommunity import AuthSession, MyQOtpError, Token
 
 from .const import (
     CONF_EMAIL,
@@ -21,18 +19,12 @@ from .const import (
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
+from .myqcommunity import AuthSession, MyQAuthError, MyQOtpError, Token
 
 _LOGGER = logging.getLogger(__name__)
 
 # Auth failures resolve to a re-auth prompt; everything else to a retry.
-_AUTH_ERRORS = tuple(
-    exc
-    for exc in (
-        getattr(myqcommunity, "MyQAuthError", None),
-        getattr(myqcommunity, "MyQLoginError", None),
-    )
-    if isinstance(exc, type)
-)
+_AUTH_ERRORS = (MyQAuthError,)
 
 
 class MyQCommunityConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):

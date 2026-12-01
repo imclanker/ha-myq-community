@@ -5,7 +5,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.device_info import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ATTR_DEVICE_FAMILY, ATTR_DEVICE_TYPE, DOMAIN
+from .const import DOMAIN
 from .coordinator import MyQCommunityCoordinator
 
 
@@ -66,11 +66,7 @@ class MyQCommunityEntity(CoordinatorEntity[MyQCommunityCoordinator]):
             "serial_number": self._serial,
         }
         if device is not None:
-            attrs["device_type"] = getattr(device, "device_type", None) or getattr(
-                device, "raw", {}
-            ).get(ATTR_DEVICE_TYPE)
-            attrs["device_family"] = getattr(device, "device_family", None) or getattr(
-                device, "raw", {}
-            ).get(ATTR_DEVICE_FAMILY)
+            attrs["device_type"] = device.type
+            attrs["device_family"] = device.family
         return attrs
 
