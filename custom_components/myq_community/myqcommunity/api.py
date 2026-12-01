@@ -304,6 +304,33 @@ class MyQCommunity:
                 break
         return out[:limit] if limit is not None else out
 
+    async def fetch_media(self, url: str) -> tuple[bytes, str | None]:
+        """GET a media URL (event video clip / thumbnail) with the access token.
+
+        Relative paths are resolved against the history host (the app serves
+        some media as relative API paths). Absolute URLs (e.g. CDN links) are
+        fetched directly but still carry ``Authorization: Bearer`` — the myQ
+        media endpoints expect it. Returns ``(content, content_type)``.
+        Raises :class:`MyQAuthError` if the token is rejected and
+        :class:`MyQRequestError` on other HTTP errors.
+        """
+        if not url.startswith(("http://", "https://")):
+            resp = await self._request("GET", "history", url.lstrip("/"))
+            return resp.content, resp.headers.get("content-type")
+        headers = {**self._headers, "Authorization": f"Bearer {self._token.access_token}"}
+        resp = await self._send("GET", url, headers)
+        if resp.status_code == 401 and self._token.refresh_token:
+            await self._refresh(self._token.access_token)
+            headers["Authorization"] = f"Bearer {self._token.access_token}"
+            resp = await self._send("GET", url, headers)
+        if resp.status_code in (401, 403):
+            raise MyQAuthError(f"GET {url} -> {resp.status_code}: media requires a valid token")
+        if resp.status_code >= 400:
+            raise MyQRequestError(
+                f"GET {url} -> {resp.status_code}", status=resp.status_code, body=resp.text[:200]
+            )
+        return resp.content, resp.headers.get("content-type")
+
     async def aclose(self) -> None:
         if self._owns_http:
             await self._http.aclose()
