@@ -1,8 +1,10 @@
 """Lock platform for myQ Community."""
 from __future__ import annotations
 
-from homeassistant.components.lock import LockEntity, LockEntityState
+from homeassistant.components.lock import LockEntity
+from homeassistant.components.lock.const import STATE_LOCKED, STATE_UNLOCKED
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -56,10 +58,8 @@ class MyQCommunityLock(MyQCommunityEntity, LockEntity):
         """HA lock state."""
         is_locked = self.is_locked
         if is_locked is None:
-            return LockEntityState.UNKNOWN
-        return (
-            LockEntityState.LOCKED if is_locked else LockEntityState.UNLOCKED
-        )
+            return STATE_UNKNOWN
+        return STATE_LOCKED if is_locked else STATE_UNLOCKED
 
     async def async_lock(self, **kwargs) -> None:
         """Locking is not supported by the myQ Community API."""
@@ -70,4 +70,3 @@ class MyQCommunityLock(MyQCommunityEntity, LockEntity):
     async def async_unlock(self, **kwargs) -> None:
         """Open/unlock the gate, door, or lock."""
         await self.coordinator.async_unlock(self._serial)
-
