@@ -16,6 +16,7 @@ PLATFORMS: list[Platform] = [
     Platform.LOCK,
     Platform.BUTTON,
     Platform.BINARY_SENSOR,
+    Platform.SENSOR,
 ]
 
 
@@ -52,4 +53,5 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 def get_scan_interval(entry: ConfigEntry) -> int:
     """Return the configured scan interval in seconds."""
     return entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+
 
