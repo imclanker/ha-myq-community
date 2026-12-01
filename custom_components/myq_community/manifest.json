@@ -8,9 +8,6 @@
   "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/imclanker/ha-myq-community/issues",
-  "requirements": [
-    "myqcommunity @ git+https://github.com/Jxck-S/myq-community-client.git@main"
-  ],
-  "version": "0.1.0"
+  "requirements": [],
+  "version": "0.1.1"
 }
-

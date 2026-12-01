@@ -5,7 +5,6 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-import myqcommunity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL
 from homeassistant.core import HomeAssistant
@@ -13,24 +12,9 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .myqcommunity import MyQAuthError, MyQCommunity, MyQRequestError
 
 _LOGGER = logging.getLogger(__name__)
-
-# The client library's exception names. Resolve dynamically so the
-# integration keeps working even if a name differs between releases.
-_AUTH_ERRORS = tuple(
-    exc
-    for exc in (
-        getattr(myqcommunity, "MyQAuthError", None),
-        getattr(myqcommunity, "MyQLoginError", None),
-    )
-    if isinstance(exc, type)
-)
-_REQUEST_ERRORS = tuple(
-    exc
-    for exc in (getattr(myqcommunity, "MyQRequestError", None),)
-    if isinstance(exc, type)
-)
 
 
 class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
@@ -49,10 +33,10 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             update_interval=timedelta(seconds=interval),
         )
         self.entry = entry
-        self._client: myqcommunity.MyQCommunity | None = None
+        self._client: MyQCommunity | None = None
 
     @property
-    def client(self) -> myqcommunity.MyQCommunity:
+    def client(self) -> MyQCommunity:
         """Return the active client (must be set up first)."""
         assert self._client is not None
         return self._client
@@ -65,12 +49,10 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     async def async_setup(self) -> None:
         """Create the client from the stored refresh token."""
         token_data = self.entry.data["token"]
-        refresh_token = token_data.get("refresh_token") or token_data.get(
-            "refreshToken"
-        )
+        refresh_token = token_data.get("refresh_token")
         if not refresh_token:
             raise ConfigEntryAuthFailed("No refresh token stored")
-        self._client = await myqcommunity.MyQCommunity.from_refresh_token(
+        self._client = await MyQCommunity.from_refresh_token(
             refresh_token,
             on_token_refresh=self._async_save_token,
         )
@@ -105,9 +87,9 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                         "community_name": community.name,
                     }
             return devices
-        except _AUTH_ERRORS as err:  # type: ignore[misc]
+        except MyQAuthError as err:
             raise ConfigEntryAuthFailed from err
-        except _REQUEST_ERRORS as err:  # type: ignore[misc]
+        except MyQRequestError as err:
             raise UpdateFailed(f"Error communicating with myQ Community: {err}") from err
         except Exception as err:  # noqa: BLE001
             raise UpdateFailed(f"Unexpected error: {err}") from err
@@ -121,10 +103,9 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             )
         try:
             await self.client.unlock(entry["community_id"], entry["device"])
-        except _AUTH_ERRORS as err:  # type: ignore[misc]
+        except MyQAuthError as err:
             raise ConfigEntryAuthFailed from err
         except Exception as err:  # noqa: BLE001
             raise HomeAssistantError(f"Failed to open device: {err}") from err
         # Refresh soon so the UI reflects the action.
         await self.async_request_refresh()
-
