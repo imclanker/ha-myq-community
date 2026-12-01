@@ -118,6 +118,8 @@ class MyQLastAccessSensor(MyQCommunityEntity, SensorEntity):
             attrs["last_event_time"] = newest.timestamp
             attrs["last_event_device"] = newest.device_name
             attrs["last_event_serial"] = newest.serial_number
+            attrs["last_event_video_url"] = newest.video_url or None
+            attrs["last_event_thumbnail_url"] = newest.thumbnail_url or None
         elif all_events:
             # Keep the most recent raw event for debugging mismatches.
             raw = all_events[0]
@@ -126,6 +128,8 @@ class MyQLastAccessSensor(MyQCommunityEntity, SensorEntity):
                 "device_name": raw.device_name,
                 "serial_number": raw.serial_number,
                 "timestamp": raw.timestamp,
+                "video_url": raw.video_url,
+                "thumbnail_url": raw.thumbnail_url,
             }
         return attrs
 
@@ -184,6 +188,8 @@ class MyQCommunityActivitySensor(SensorEntity):
                     "event": event.event,
                     "device": event.device_name,
                     "serial_number": event.serial_number,
+                    "video_url": event.video_url or None,
+                    "thumbnail_url": event.thumbnail_url or None,
                 }
                 for event in events[:10]
             ],

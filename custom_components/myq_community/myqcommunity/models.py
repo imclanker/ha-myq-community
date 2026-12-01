@@ -78,6 +78,8 @@ class HistoryEvent:
     device_name: str
     serial_number: str
     timestamp: str        # ISO-8601 UTC, e.g. "2026-10-13T04:21:07Z"
+    video_url: str = ""        # camera clip for the event, when the device has one
+    thumbnail_url: str = ""    # still image for the event's video clip
     raw: dict = field(default_factory=dict)
 
     @classmethod
@@ -88,5 +90,7 @@ class HistoryEvent:
             device_name=d.get("device_name", ""),
             serial_number=d.get("serial_number", ""),
             timestamp=d.get("timestamp", ""),
+            video_url=d.get("video_url") or d.get("videoUrl") or "",
+            thumbnail_url=d.get("thumbnail_url") or d.get("thumbnailUrl") or "",
             raw=d,
         )

@@ -130,6 +130,8 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                     "device_name": event.device_name,
                     "serial_number": event.serial_number,
                     "timestamp": event.timestamp,
+                    "video_url": event.video_url,
+                    "thumbnail_url": event.thumbnail_url,
                     "community_id": community.id,
                     "community_name": community.name,
                 },

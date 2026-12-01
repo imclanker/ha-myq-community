@@ -281,7 +281,9 @@ class MyQCommunity:
 
         Newest first. Follows the cursor (`continue`) up to ``limit`` events
         (``limit=None`` for all). Each event has ``event`` (e.g. "unlocked"),
-        ``device_name``, ``serial_number`` and an ISO-8601 ``timestamp``.
+        ``device_name``, ``serial_number``, an ISO-8601 ``timestamp``, and —
+        for devices with a camera — ``video_url`` / ``thumbnail_url`` pointing
+        at the event's clip and still image.
         Source: ``D7/a.java`` `@f("api/v6/communities/{accountId}/history")`,
         `@t("continue")`. On the history host. Verified live.
         """
