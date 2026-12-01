@@ -13,6 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .coordinator import MyQCommunityCoordinator
 from .entity import MyQCommunityEntity
+from .myqcommunity import MyQAuthError, MyQRequestError
 from .sensor import _event_matches, _parse_ts
 
 _LOGGER = logging.getLogger(__name__)
@@ -95,14 +96,23 @@ class MyQCommunitySnapshotImage(MyQCommunityEntity, ImageEntity):
         return attrs
 
     async def async_image(self) -> bytes | None:
-        """Fetch the thumbnail of the newest access event."""
+        """Fetch the thumbnail of the newest access event via the myQ client.
+
+        Media URLs go through the client so the Bearer token is attached and
+        relative paths resolve against the history host.
+        """
         event, _dt = self._newest_event()
         url = (event.thumbnail_url if event is not None else "") or ""
-        if not url.startswith(("http://", "https://")):
+        if not url:
             return None
-        response = await self._fetch_url(url)
-        if response is None:
+        try:
+            content, ctype = await self.coordinator.client.fetch_media(url)
+        except MyQAuthError as err:
+            _LOGGER.debug("Snapshot auth failed for %s: %s", self._serial, err)
             return None
-        ctype = response.headers.get("content-type", "")
-        self._attr_content_type = ctype if ctype.startswith("image/") else "image/jpeg"
-        return response.content
+        except MyQRequestError as err:
+            _LOGGER.debug("Snapshot fetch failed for %s: %s", self._serial, err)
+            return None
+        if ctype and ctype.startswith("image/"):
+            self._attr_content_type = ctype
+        return content
