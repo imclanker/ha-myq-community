@@ -2,9 +2,7 @@
 from __future__ import annotations
 
 from homeassistant.components.lock import LockEntity
-from homeassistant.components.lock.const import STATE_LOCKED, STATE_UNLOCKED
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -34,6 +32,8 @@ class MyQCommunityLock(MyQCommunityEntity, LockEntity):
 
     The myQ Community API only supports unlocking/opening; there is no
     remote lock/close action, so locking is reported but not offered.
+    Implementing only ``is_locked`` lets the base LockEntity derive the
+    state (locked/unlocked/unknown) across all Home Assistant versions.
     """
 
     _attr_icon = "mdi:gate"
@@ -52,14 +52,6 @@ class MyQCommunityLock(MyQCommunityEntity, LockEntity):
             if value in _UNLOCKED_STATES:
                 return False
         return None
-
-    @property
-    def lock_state(self) -> str:
-        """HA lock state."""
-        is_locked = self.is_locked
-        if is_locked is None:
-            return STATE_UNKNOWN
-        return STATE_LOCKED if is_locked else STATE_UNLOCKED
 
     async def async_lock(self, **kwargs) -> None:
         """Locking is not supported by the myQ Community API."""
