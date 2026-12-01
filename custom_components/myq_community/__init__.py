@@ -17,6 +17,7 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.BINARY_SENSOR,
     Platform.SENSOR,
+    Platform.IMAGE,
 ]
 
 

@@ -13,7 +13,7 @@ A Home Assistant custom integration (HACS-ready) that controls **myQ Community**
 - One **online sensor** per device
 - Multiple communities and all device families supported (routing handled by the client library)
 - Adjustable polling interval (options flow)
-- **Access history**: per-device *Last access* timestamp sensors
+- **Access history**: per-device *Last access* timestamp sensors and a *Snapshot* image entity showing the camera thumbnail of the latest access event
 - **Activity sensor** per community: events in the last 24h plus the 10 most recent events
 - **`myq_community_access` event bus feed** for automations: every newly observed unlock fires an event with `event`, `device_name`, `serial_number`, `timestamp`, `video_url`, `thumbnail_url` (camera clip/still, when the device has a camera), `community_id`, and `community_name`
 
@@ -52,6 +52,7 @@ The first successful login stores a refresh token. Home Assistant restarts after
 | `lock` | device | `lock.unlock` service to open; state shown best-effort |
 | `binary_sensor` | *Online* | Device connectivity |
 | `sensor` | *Last access* | Timestamp of the device's most recent access event, with `last_event_video_url` / `last_event_thumbnail_url` clip attributes |
+| `image` | *Snapshot* | Latest camera snapshot of the device's most recent access event (attributes include `thumbnail_url` / `video_url`) |
 | `sensor` | *<Community> activity* | Access events in the last 24h + 10 most recent events (each with `video_url` / `thumbnail_url` when available) |
 | event bus | `myq_community_access` | Fired for every newly observed access event (automation trigger) |
 
