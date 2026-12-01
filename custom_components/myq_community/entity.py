@@ -22,13 +22,13 @@ class MyQCommunityEntity(CoordinatorEntity[MyQCommunityCoordinator]):
         super().__init__(coordinator)
         self._serial = serial_number
         self._attr_unique_id = serial_number
+        self._entry = entry
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, serial_number)},
             name=self.device_name,
             manufacturer="Chamberlain Group",
-            model=self.device_data.get(ATTR_DEVICE_TYPE) or "myQ Community device",
+            model=self.device_type or "myQ Community device",
         )
-        self._entry = entry
 
     @property
     def device_data(self) -> dict:
@@ -45,6 +45,14 @@ class MyQCommunityEntity(CoordinatorEntity[MyQCommunityCoordinator]):
         """Friendly device name, falling back to the serial."""
         device = self.device_obj
         return getattr(device, "name", None) or self._serial
+
+    @property
+    def device_type(self) -> str | None:
+        """Device type, e.g. access_panel_door."""
+        device = self.device_obj
+        return getattr(device, "type", None) or getattr(device, "raw", {}).get(
+            "device_type"
+        )
 
     @property
     def available(self) -> bool:
@@ -66,8 +74,6 @@ class MyQCommunityEntity(CoordinatorEntity[MyQCommunityCoordinator]):
             "serial_number": self._serial,
         }
         if device is not None:
-            attrs["device_type"] = device.type
-            attrs["device_family"] = device.family
+            attrs["device_type"] = getattr(device, "type", None)
+            attrs["device_family"] = getattr(device, "family", None)
         return attrs
-
-
