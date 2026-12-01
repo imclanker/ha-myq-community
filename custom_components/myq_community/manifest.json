@@ -1,0 +1,16 @@
+{
+  "domain": "myq_community",
+  "name": "myQ Community",
+  "codeowners": ["@imclanker"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/imclanker/ha-myq-community",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/imclanker/ha-myq-community/issues",
+  "requirements": [
+    "myqcommunity @ git+https://github.com/Jxck-S/myq-community-client.git@main"
+  ],
+  "version": "0.1.0"
+}
+

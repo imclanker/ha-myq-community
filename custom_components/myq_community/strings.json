@@ -1,0 +1,41 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "myQ Community",
+        "description": "Sign in with your myQ Community account (the app used for community gates, lobby doors, and access panels, not the personal garage myQ app).",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "mfa": {
+        "title": "Multi-factor authentication",
+        "description": "Enter the one-time code sent to {destination}.",
+        "data": {
+          "code": "One-time code"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to myQ Community. Try again in a minute.",
+      "invalid_auth": "Invalid email or password.",
+      "invalid_code": "Invalid one-time code. Check the code and try again."
+    },
+    "abort": {
+      "reauth_successful": "Re-authentication was successful.",
+      "already_configured": "This myQ Community account is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "myQ Community options",
+        "data": {
+          "scan_interval": "Polling interval (seconds)"
+        }
+      }
+    }
+  }
+}
+
