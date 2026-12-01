@@ -13,6 +13,9 @@ A Home Assistant custom integration (HACS-ready) that controls **myQ Community**
 - One **online sensor** per device
 - Multiple communities and all device families supported (routing handled by the client library)
 - Adjustable polling interval (options flow)
+- **Access history**: per-device *Last access* timestamp sensors
+- **Activity sensor** per community: events in the last 24h plus the 10 most recent events
+- **`myq_community_access` event bus feed** for automations: every newly observed unlock fires an event with `event`, `device_name`, `serial_number`, `timestamp`, `community_id`, and `community_name`
 
 ## Installation
 
@@ -48,6 +51,9 @@ The first successful login stores a refresh token. Home Assistant restarts after
 | `button` | *Open* | One tap to open the gate/door (use in dashboards and automations) |
 | `lock` | device | `lock.unlock` service to open; state shown best-effort |
 | `binary_sensor` | *Online* | Device connectivity |
+| `sensor` | *Last access* | Timestamp of the device's most recent access event |
+| `sensor` | *<Community> activity* | Access events in the last 24h + 10 most recent events |
+| event bus | `myq_community_access` | Fired for every newly observed access event (automation trigger) |
 
 ## Troubleshooting
 
@@ -64,4 +70,5 @@ The first successful login stores a refresh token. Home Assistant restarts after
 ## Disclaimer
 
 Unofficial and not affiliated with or endorsed by Chamberlain Group / myQ. Use only with your own account and devices. This integration is provided under the MIT license.
+
 

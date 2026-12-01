@@ -11,16 +11,23 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN, EVENT_MYQ_ACCESS
 from .myqcommunity import MyQAuthError, MyQCommunity, MyQRequestError
 
 _LOGGER = logging.getLogger(__name__)
 
+# How many history events to fetch per community on each poll.
+HISTORY_FETCH_LIMIT = 100
+
 
 class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
-    """Coordinator that polls myQ Community devices and issues commands.
+    """Coordinator that polls myQ Community devices, issues commands, and
+    tracks access history.
 
     Data maps serial number -> {"device", "community_id", "community_name"}.
+    Access history is exposed via ``communities`` and ``history_events``
+    (newest first) and each newly seen event is fired on the HA event bus as
+    ``myq_community_access``.
     """
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -34,6 +41,10 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         )
         self.entry = entry
         self._client: MyQCommunity | None = None
+        self.communities: list[Any] = []
+        # Flattened history, newest first: community_id -> events list.
+        self.history_by_community: dict[str, list[Any]] = {}
+        self._seen_event_ids: set[str] = set()
 
     @property
     def client(self) -> MyQCommunity:
@@ -76,16 +87,26 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             _LOGGER.exception("Could not persist refreshed myQ Community token")
 
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
-        """Poll communities and devices."""
+        """Poll communities, devices, and access history."""
         try:
             devices: dict[str, dict[str, Any]] = {}
+            communities = []
+            history_by_community: dict[str, list[Any]] = {}
             for community in await self.client.communities():
+                communities.append(community)
                 for device in await self.client.locks(community.id):
                     devices[device.serial_number] = {
                         "device": device,
                         "community_id": community.id,
                         "community_name": community.name,
                     }
+                history = await self.client.history(
+                    community.id, limit=HISTORY_FETCH_LIMIT
+                )
+                history_by_community[community.id] = history
+                self._async_fire_new_events(community, history)
+            self.communities = communities
+            self.history_by_community = history_by_community
             return devices
         except MyQAuthError as err:
             raise ConfigEntryAuthFailed from err
@@ -93,6 +114,32 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             raise UpdateFailed(f"Error communicating with myQ Community: {err}") from err
         except Exception as err:  # noqa: BLE001
             raise UpdateFailed(f"Unexpected error: {err}") from err
+
+    def _async_fire_new_events(self, community: Any, history: list[Any]) -> None:
+        """Fire an HA event for every history entry not seen before."""
+        new_events = [
+            ev for ev in history if ev.id and ev.id not in self._seen_event_ids
+        ]
+        if not new_events:
+            return
+        for event in reversed(new_events):  # oldest first, in order
+            self.hass.bus.async_fire(
+                EVENT_MYQ_ACCESS,
+                {
+                    "event": event.event,
+                    "device_name": event.device_name,
+                    "serial_number": event.serial_number,
+                    "timestamp": event.timestamp,
+                    "community_id": community.id,
+                    "community_name": community.name,
+                },
+            )
+        self._seen_event_ids.update(ev.id for ev in new_events)
+        # Keep the seen-id set bounded: it is fine to re-announce events that
+        # have already scrolled out of the fetched window.
+        if len(self._seen_event_ids) > HISTORY_FETCH_LIMIT * 4:
+            current_ids = {ev.id for ev in history}
+            self._seen_event_ids &= current_ids
 
     async def async_unlock(self, serial_number: str) -> None:
         """Unlock/open a device. The client routes by device family."""

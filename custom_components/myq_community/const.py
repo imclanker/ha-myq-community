@@ -16,3 +16,7 @@ ATTR_SERIAL = "serial_number"
 ATTR_DEVICE_TYPE = "device_type"
 ATTR_DEVICE_FAMILY = "device_family"
 
+
+
+# Event fired on the HA event bus for every newly observed access event.
+EVENT_MYQ_ACCESS = f"{DOMAIN}_access"
