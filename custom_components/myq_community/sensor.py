@@ -1,7 +1,8 @@
 """Sensor platform for myQ Community: last access and community activity."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+import logging
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -12,21 +13,44 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import MyQCommunityCoordinator
 from .entity import MyQCommunityEntity
 
+_LOGGER = logging.getLogger(__name__)
 
-def _parse_ts(ts: str) -> datetime | None:
-    """Parse an ISO-8601 timestamp from the myQ API."""
+
+def _parse_ts(ts: Any) -> datetime | None:
+    """Parse an ISO-8601 or epoch timestamp from the myQ API."""
     if not ts:
         return None
+    if isinstance(ts, (int, float)):
+        try:
+            return datetime.fromtimestamp(float(ts), tz=timezone.utc)
+        except (ValueError, OverflowError, OSError):
+            return None
     try:
-        return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        return datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
     except ValueError:
-        return None
+        # Try epoch seconds as a string.
+        if str(ts).isdigit():
+            try:
+                return datetime.fromtimestamp(float(ts), tz=timezone.utc)
+            except (ValueError, OverflowError, OSError):
+                return None
+    return None
+
+
+def _event_matches(event: Any, serial: str, device_name: str) -> bool:
+    """Match a history event to a device by serial number or device name."""
+    ev_serial = str(getattr(event, "serial_number", "") or "").strip()
+    ev_name = str(getattr(event, "device_name", "") or "").strip()
+    if ev_serial and ev_serial == serial:
+        return True
+    if ev_name and device_name and ev_name.casefold() == device_name.casefold():
+        return True
+    return False
 
 
 async def async_setup_entry(
@@ -54,40 +78,55 @@ class MyQLastAccessSensor(MyQCommunityEntity, SensorEntity):
     _attr_icon = "mdi:clock-outline"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
+    def _all_events(self) -> list[Any]:
+        events: list[Any] = []
+        for community_events in self.coordinator.history_by_community.values():
+            events.extend(community_events)
+        return events
+
+    def _newest_event(self) -> tuple[Any | None, datetime | None]:
+        """Newest matching event and its parsed timestamp."""
+        device_name = self.device_name
+        newest = None
+        newest_dt = None
+        for event in self._all_events():
+            if not _event_matches(event, self._serial, device_name):
+                continue
+            dt = _parse_ts(event.timestamp)
+            if dt is None:
+                continue
+            if newest_dt is None or dt > newest_dt:
+                newest_dt = dt
+                newest = event
+        return newest, newest_dt
+
     @property
     def native_value(self) -> datetime | None:
         """Newest history event timestamp for this device."""
-        newest = None
-        newest_dt = None
-        for events in self.coordinator.history_by_community.values():
-            for event in events:
-                if event.serial_number != self._serial:
-                    continue
-                dt = _parse_ts(event.timestamp)
-                if dt is not None and (newest_dt is None or dt > newest_dt):
-                    newest_dt = dt
-                    newest = event
-        if newest is None:
-            return None
-        return newest_dt.replace(tzinfo=newest_dt.tzinfo or dt_util.UTC)
+        _newest, dt = self._newest_event()
+        return dt
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Details of the most recent event at this device."""
+        """Diagnostics and details of the most recent event at this device."""
         attrs = super().extra_state_attributes
-        newest = None
-        newest_dt = None
-        for events in self.coordinator.history_by_community.values():
-            for event in events:
-                if event.serial_number != self._serial:
-                    continue
-                dt = _parse_ts(event.timestamp)
-                if newest is None or (dt is not None and dt > (newest_dt or dt)):
-                    newest = event
-                    newest_dt = dt
+        all_events = self._all_events()
+        attrs["history_events_fetched"] = len(all_events)
+        newest, _dt = self._newest_event()
         if newest is not None:
             attrs["last_event"] = newest.event
             attrs["last_event_time"] = newest.timestamp
+            attrs["last_event_device"] = newest.device_name
+            attrs["last_event_serial"] = newest.serial_number
+        elif all_events:
+            # Keep the most recent raw event for debugging mismatches.
+            raw = all_events[0]
+            attrs["debug_newest_event"] = {
+                "event": raw.event,
+                "device_name": raw.device_name,
+                "serial_number": raw.serial_number,
+                "timestamp": raw.timestamp,
+            }
         return attrs
 
 
@@ -111,7 +150,6 @@ class MyQCommunityActivitySensor(SensorEntity):
         self._community_name = community_name
         self._attr_unique_id = f"{entry.entry_id}_{community_id}_activity"
         self._attr_name = f"{community_name} activity"
-        self._attr_device_info = None  # account-level, not device-bound
 
     @property
     def available(self) -> bool:
@@ -124,11 +162,11 @@ class MyQCommunityActivitySensor(SensorEntity):
     @property
     def native_value(self) -> int:
         """Access events in the last 24 hours."""
-        cutoff = dt_util.utcnow() - timedelta(hours=24)
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
         count = 0
         for event in self._community_events():
             dt = _parse_ts(event.timestamp)
-            if dt is not None and dt.replace(tzinfo=dt.tzinfo or dt_util.UTC) >= cutoff:
+            if dt is not None and dt >= cutoff:
                 count += 1
         return count
 
@@ -142,11 +180,11 @@ class MyQCommunityActivitySensor(SensorEntity):
             "total_fetched": len(events),
             "recent": [
                 {
-                    "time": ev.timestamp,
-                    "event": ev.event,
-                    "device": ev.device_name,
-                    "serial_number": ev.serial_number,
+                    "time": event.timestamp,
+                    "event": event.event,
+                    "device": event.device_name,
+                    "serial_number": event.serial_number,
                 }
-                for ev in events[:10]
+                for event in events[:10]
             ],
         }
