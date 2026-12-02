@@ -70,7 +70,11 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         await self.async_config_entry_first_refresh()
 
     async def async_shutdown(self) -> None:
-        """Close the client session."""
+        """Stop the refresh job, then close the client session."""
+        # Cancel the scheduled refresh first, otherwise a poll can fire after
+        # the HTTP client is closed ("Cannot send a request, as the client has
+        # been closed").
+        await super().async_shutdown()
         if self._client is not None:
             try:
                 await self._client.aclose()

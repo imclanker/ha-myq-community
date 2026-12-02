@@ -28,6 +28,9 @@ from .models import Community, Device, HistoryEvent
 #: Called with the new :class:`Token` whenever it changes; may be sync or async.
 TokenCallback = Callable[[Token], Union[None, Awaitable[None]]]
 
+# Transient statuses worth retrying (cloud gateway hiccups such as 522).
+_TRANSIENT_STATUS = {408, 425, 429, 500, 502, 503, 504, 522}
+
 
 def _items(data) -> list:
     """The ``items`` array of a response, which may also be a bare list."""
@@ -138,7 +141,8 @@ class MyQCommunity:
     async def _send(self, method: str, url: str, headers: dict, **kw) -> httpx.Response:
         try:
             return await self._http.request(method, url, headers=headers, **kw)
-        except httpx.HTTPError as e:
+        except (httpx.HTTPError, RuntimeError) as e:
+            # RuntimeError covers "client has been closed" (e.g. a poll racing shutdown).
             raise MyQRequestError(f"{method} {url} failed: {e}") from e
 
     async def _request(self, method: str, host_key: str, path: str, **kw) -> httpx.Response:
@@ -148,14 +152,22 @@ class MyQCommunity:
         headers = {**self._headers, **kw.pop("headers", {})}
         used = self._token.access_token
         headers["Authorization"] = f"Bearer {used}"
-        resp = await self._send(method, url, headers, **kw)
-
-        # One retry on 401 (token may have just expired server-side).
-        if resp.status_code == 401 and self._token.refresh_token:
-            await self._refresh(used)
-            headers["Authorization"] = f"Bearer {self._token.access_token}"
+        refreshed = False
+        resp: httpx.Response | None = None
+        for attempt in range(3):
             resp = await self._send(method, url, headers, **kw)
-
+            if resp.status_code == 401 and self._token.refresh_token and not refreshed:
+                # One retry on 401 (token may have just expired server-side).
+                refreshed = True
+                await self._refresh(used)
+                used = self._token.access_token
+                headers["Authorization"] = f"Bearer {used}"
+                continue
+            if resp.status_code in _TRANSIENT_STATUS and attempt < 2:
+                await asyncio.sleep(2 * (attempt + 1))  # 2s, then 4s
+                continue
+            break
+        assert resp is not None
         if resp.status_code >= 400:
             raise MyQRequestError(
                 f"{method} {url} -> {resp.status_code}",
