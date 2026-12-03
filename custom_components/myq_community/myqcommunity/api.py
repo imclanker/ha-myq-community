@@ -143,7 +143,8 @@ class MyQCommunity:
             return await self._http.request(method, url, headers=headers, **kw)
         except (httpx.HTTPError, RuntimeError) as e:
             # RuntimeError covers "client has been closed" (e.g. a poll racing shutdown).
-            raise MyQRequestError(f"{method} {url} failed: {e}") from e
+            # Include the type: some httpx/httpcore errors have an empty str().
+            raise MyQRequestError(f"{method} {url} failed: {type(e).__name__}: {e}") from e
 
     async def _request(self, method: str, host_key: str, path: str, **kw) -> httpx.Response:
         if self._token.is_expired:

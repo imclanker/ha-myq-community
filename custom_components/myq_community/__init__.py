@@ -47,8 +47,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload the entry when its options change."""
-    await hass.config_entries.async_reload(entry.entry_id)
+    """Reload the entry when its options change.
+
+    Token rotations also go through ``async_update_entry`` (data change) —
+    those must NOT reload: a reload mid-poll closes the HTTP client while the
+    coordinator is still using it ("client has been closed").
+    """
+    coordinator: MyQCommunityCoordinator = hass.data[DOMAIN][entry.entry_id]
+    if entry.options != coordinator.options_snapshot:
+        await hass.config_entries.async_reload(entry.entry_id)
 
 
 def get_scan_interval(entry: ConfigEntry) -> int:

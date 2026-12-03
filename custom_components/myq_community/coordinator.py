@@ -40,6 +40,10 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             update_interval=timedelta(seconds=interval),
         )
         self.entry = entry
+        # Snapshot of the options this coordinator was built with, so the
+        # update listener can tell option changes (reload) from data changes
+        # (token rotation — no reload).
+        self.options_snapshot = dict(entry.options)
         self._client: MyQCommunity | None = None
         self.communities: list[Any] = []
         # Flattened history, newest first: community_id -> events list.
