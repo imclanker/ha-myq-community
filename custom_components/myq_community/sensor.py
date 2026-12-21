@@ -191,6 +191,6 @@ class MyQCommunityActivitySensor(SensorEntity):
                     "video_url": event.video_url or None,
                     "thumbnail_url": event.thumbnail_url or None,
                 }
-                for event in events[:10]
+                for event in events[:20]
             ],
         }

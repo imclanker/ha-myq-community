@@ -14,7 +14,7 @@ A Home Assistant custom integration (HACS-ready) that controls **myQ Community**
 - Multiple communities and all device families supported (routing handled by the client library)
 - Adjustable polling interval (options flow)
 - **Access history**: per-device *Last access* timestamp sensors and a *Snapshot* image entity showing the camera thumbnail of the latest access event
-- **Activity sensor** per community: events in the last 24h plus the 10 most recent events
+- **Activity sensor** per community: events in the last 24h plus the 20 most recent events
 - **`myq_community_access` event bus feed** for automations: every newly observed unlock fires an event with `event`, `device_name`, `serial_number`, `timestamp`, `video_url`, `thumbnail_url` (camera clip/still, when the device has a camera), `community_id`, and `community_name`
 
 ## Installation
@@ -53,7 +53,7 @@ The first successful login stores a refresh token. Home Assistant restarts after
 | `binary_sensor` | *Online* | Device connectivity |
 | `sensor` | *Last access* | Timestamp of the device's most recent access event, with `last_event_video_url` / `last_event_thumbnail_url` clip attributes |
 | `image` | *Snapshot* | Latest camera snapshot of the device's most recent access event (attributes include `thumbnail_url` / `video_url`) |
-| `sensor` | *<Community> activity* | Access events in the last 24h + 10 most recent events (each with `video_url` / `thumbnail_url` when available) |
+| `sensor` | *<Community> activity* | Access events in the last 24h + 20 most recent events (each with `video_url` / `thumbnail_url` when available) |
 | event bus | `myq_community_access` | Fired for every newly observed access event (automation trigger) |
 
 ## Services
@@ -72,6 +72,42 @@ data:
 ```
 
 `history.events` is then available as `{{ history.events }}` — e.g. build a Lovelace list from it, or notify on a specific event. Each event's `video_url` / `thumbnail_url` can be fetched with the `myq_community` camera clip URLs (the *Snapshot* image entity already shows the latest one per device).
+
+## Dashboard card
+
+The community **activity sensor** carries the 20 most recent events in its `recent` attribute (each with `time`, `event`, `device`, `serial_number`, `video_url`, `thumbnail_url`), refreshed every poll. A ready-to-use card (raw card editor) — replace the sensor name with your community's activity sensor:
+
+```yaml
+type: markdown
+title: Access history
+content: |
+  {% set evs = state_attr('sensor.my_community_activity', 'recent') %}
+  {% if evs %}
+  {% for e in evs %}
+  - **{{ e.device or e.serial_number }}** — {{ e.event }} —
+    {{ as_timestamp(e.time) | timestamp_custom('%b %d, %I:%M %p') }}
+    {% if e.thumbnail_url %}
+    ![snapshot]({{ e.thumbnail_url }})
+    {% endif %}
+  {% endfor %}
+  {% else %}
+  No access events yet.
+  {% endif %}
+```
+
+The thumbnail URLs carry a `shareCode`, so the dashboard browser loads them directly. For the *latest* snapshot per gate/door, a grid of picture cards works too:
+
+```yaml
+type: grid
+columns: 2
+cards:
+  - type: picture-entity
+    entity: image.front_door_snapshot
+  - type: picture-entity
+    entity: image.north_gate_snapshot
+```
+
+For the full history on demand, call `myq_community.get_history` (see above).
 
 ## Troubleshooting
 
