@@ -73,6 +73,37 @@ data:
 
 `history.events` is then available as `{{ history.events }}` — e.g. build a Lovelace list from it, or notify on a specific event. Each event's `video_url` / `thumbnail_url` can be fetched with the `myq_community` camera clip URLs (the *Snapshot* image entity already shows the latest one per device).
 
+## Notifications on new history events
+
+Every newly observed access event fires a `myq_community_access` event on the HA event bus with `event`, `device_name`, `serial_number`, `timestamp`, `video_url`, `thumbnail_url`, `community_id`, `community_name`. Attach the snapshot to a mobile notification like this:
+
+```yaml
+automation:
+  - alias: "Notify on new myQ access event with snapshot"
+    trigger:
+      - platform: event
+        event_type: myq_community_access
+    condition:
+      # only events that have a camera thumbnail
+      - condition: template
+        value_template: "{{ trigger.event.data.thumbnail_url not in ('', none) }}"
+      # only events from the last 5 minutes (after a restart the first poll
+      # re-announces the current history window, so guard against replays)
+      - condition: template
+        value_template: "{{ as_timestamp(trigger.event.data.timestamp) > as_timestamp(now()) - 300 }}"
+    action:
+      - service: notify.mobile_app_your_phone   # your notify target
+        data:
+          title: "{{ trigger.event.data.device_name }} — {{ trigger.event.data.event }}"
+          message: "{{ trigger.event.data.timestamp }}"
+          data:
+            image: "{{ trigger.event.data.thumbnail_url }}"
+            video: "{{ trigger.event.data.video_url }}"   # Android companion app
+            clickAction: "/lovelace/0"
+```
+
+`image` works on both iOS and Android companion apps; `video` (mp4 clip) on Android. The URLs are absolute (myQ video host) and authorized by their `shareCode`, so the phone loads them directly — note the link is bearer-less, treat it as sensitive while valid.
+
 ## Dashboard card
 
 The community **activity sensor** carries the 20 most recent events in its `recent` attribute (each with `time`, `event`, `device`, `serial_number`, `video_url`, `thumbnail_url`), refreshed every poll. A ready-to-use card (raw card editor) — replace the sensor name with your community's activity sensor:
