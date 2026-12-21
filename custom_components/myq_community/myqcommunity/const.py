@@ -46,6 +46,11 @@ HOSTS = {
     "devices": "https://myqb-devices-netcore.myq-cloud.com",
     "panels": "https://myqb-panels-netcore.myq-cloud.com",
     "history": "https://myqb-history-netcore.myq-cloud.com",
+    # Event media (video clips / thumbnails). The history API returns these as
+    # RELATIVE paths like "cxs/api/events/{id}/media/thumbnail?shareCode=..."
+    # which resolve against this host, not the history host. shareCode-only
+    # access (verified live: 200 image/jpeg without Authorization).
+    "media": "https://web.tend-us.video.myq.com",
     "invitations": "https://myqb-invitations.myq-cloud.com",
     "guest_access": "https://myqb-guestaccess.myq-cloud.com",
     "announcements": "https://myqb-pas-alerts.myq-cloud.com",

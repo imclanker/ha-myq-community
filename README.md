@@ -95,7 +95,7 @@ content: |
   {% endif %}
 ```
 
-The thumbnail URLs carry a `shareCode`, so the dashboard browser loads them directly. For the *latest* snapshot per gate/door, a grid of picture cards works too:
+The `thumbnail_url` / `video_url` values are absolute URLs on myQ's video host (`web.tend-us.video.myq.com`) and carry a `shareCode`, so the dashboard browser loads them directly — no token needed. For the *latest* snapshot per gate/door, a grid of picture cards works too:
 
 ```yaml
 type: grid

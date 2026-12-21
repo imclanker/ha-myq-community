@@ -315,24 +315,38 @@ class MyQCommunity:
             cursor = data.get("continue") if isinstance(data, dict) else None
             if not cursor or not items or (limit is not None and len(out) >= limit):
                 break
-        return out[:limit] if limit is not None else out
+        if limit is not None:
+            out = out[:limit]
+        # The API returns media URLs as relative paths (cxs/api/events/...);
+        # resolve them against the media host so every consumer (sensors,
+        # event bus, get_history service, image entity, dashboard cards) gets
+        # absolute, shareCode-authenticated, browser-loadable URLs.
+        for e in out:
+            if e.video_url:
+                e.video_url = self._abs_media(e.video_url)
+            if e.thumbnail_url:
+                e.thumbnail_url = self._abs_media(e.thumbnail_url)
+        return out
+
+    def _abs_media(self, url: str) -> str:
+        """Resolve a media URL: relative paths go to the media host (web.tend-us.video.myq.com)."""
+        if url.startswith(("http://", "https://")):
+            return url
+        return f"{self.hosts['media'].rstrip('/')}/{url.lstrip('/')}"
 
     async def fetch_media(self, url: str) -> tuple[bytes, str | None]:
         """GET a media URL (event video clip / thumbnail).
 
-        Live media URLs look like ``https://<history-host>/cxs/api/events/{id}/media/...?shareCode=...``.
-        The app's player/image loader sets no auth headers on those requests —
-        the ``shareCode`` query parameter is the credential — so we try that
-        first (plain GET, no Bearer). If that fails, fall back to a
-        Bearer-authenticated request (with one token refresh on 401) for media
-        routes that do require the access token. Relative paths are resolved
-        against the history host via the normal API plumbing. Returns
-        ``(content, content_type)``. Raises :class:`MyQAuthError` if the token
-        is rejected and :class:`MyQRequestError` on other HTTP errors.
+        Media URLs are like ``cxs/api/events/{id}/media/thumbnail?shareCode=...``
+        (relative — resolved against the media host) and are served with
+        shareCode-only auth: the app's player/image loader sets no auth headers
+        on them (verified live: 200 without Authorization). So we try a plain
+        GET first (no Bearer); on failure, fall back to a Bearer-authenticated
+        request (one token refresh on 401). Returns ``(content, content_type)``.
+        Raises :class:`MyQAuthError` if the token is rejected and
+        :class:`MyQRequestError` on other HTTP errors.
         """
-        if not url.startswith(("http://", "https://")):
-            resp = await self._request("GET", "history", url.lstrip("/"))
-            return resp.content, resp.headers.get("content-type")
+        url = self._abs_media(url)
         # 1) shareCode-authenticated fetch, no Authorization header (like the app).
         resp = await self._send("GET", url, {"User-Agent": const.USER_AGENT, "Accept": "*/*"})
         if resp.status_code < 400:

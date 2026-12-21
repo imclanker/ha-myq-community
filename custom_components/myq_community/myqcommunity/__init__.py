@@ -9,7 +9,7 @@ from .auth import AuthSession, MfaChallenge, PendingMfa, Token, generate_pkce
 from .errors import MyQAuthError, MyQError, MyQOtpError, MyQRequestError
 from .models import Community, Device, HistoryEvent
 
-__version__ = "0.5.1"
+__version__ = "0.5.2"
 
 __all__ = [
     "MyQCommunity",
