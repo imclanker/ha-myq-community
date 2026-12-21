@@ -9,5 +9,9 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/imclanker/ha-myq-community/issues",
   "requirements": [],
-  "version": "0.4.4"
+<<<<<<< HEAD
+  "version": "0.5.0"
+=======
+  "version": "0.5.0"
+>>>>>>> 81450b4 (Add myq_community.get_history service (the app's History screen))
 }

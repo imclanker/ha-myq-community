@@ -20,3 +20,6 @@ ATTR_DEVICE_FAMILY = "device_family"
 
 # Event fired on the HA event bus for every newly observed access event.
 EVENT_MYQ_ACCESS = f"{DOMAIN}_access"
+
+# Service returning the access history (like the app's History screen).
+SERVICE_GET_HISTORY = "get_history"

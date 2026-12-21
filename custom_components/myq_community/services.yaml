@@ -1,0 +1,23 @@
+get_history:
+  name: Get access history
+  description: >-
+    Returns the access history for a community, newest first — the same list
+    the myQ app's History screen shows. Each event includes the camera clip
+    and still URLs (video_url / thumbnail_url) when the device has a camera.
+  fields:
+    community_id:
+      name: Community ID
+      description: Optional community ID; omit to include all communities.
+      required: false
+      selector:
+        text:
+    limit:
+      name: Max events
+      description: Maximum number of events to return.
+      required: false
+      default: 50
+      selector:
+        number:
+          min: 1
+          max: 500
+          mode: box

@@ -56,6 +56,23 @@ The first successful login stores a refresh token. Home Assistant restarts after
 | `sensor` | *<Community> activity* | Access events in the last 24h + 10 most recent events (each with `video_url` / `thumbnail_url` when available) |
 | event bus | `myq_community_access` | Fired for every newly observed access event (automation trigger) |
 
+## Services
+
+### `myq_community.get_history`
+Returns the access history — the same list the myQ app's **History** screen shows — newest first. Fields: optional `community_id` (omit for all communities) and `limit` (default 50, max 500).
+
+Response (`response_data`): `events` — a list of `id`, `event`, `device_name`, `serial_number`, `timestamp`, `video_url`, `thumbnail_url`, `community_id`, `community_name`. Try it in **Developer Tools → Services**, or use it in a script/automation:
+
+```yaml
+action: myq_community.get_history
+action_response: history
+response_variable: history
+data:
+  limit: 20
+```
+
+`history.events` is then available as `{{ history.events }}` — e.g. build a Lovelace list from it, or notify on a specific event. Each event's `video_url` / `thumbnail_url` can be fetched with the `myq_community` camera clip URLs (the *Snapshot* image entity already shows the latest one per device).
+
 ## Troubleshooting
 
 - **Setup fails with "cannot connect"**: the myQ Community cloud may be down; retry in a minute.
