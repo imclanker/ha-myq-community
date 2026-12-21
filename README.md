@@ -75,34 +75,43 @@ data:
 
 ## Notifications on new history events
 
-Every newly observed access event fires a `myq_community_access` event on the HA event bus with `event`, `device_name`, `serial_number`, `timestamp`, `video_url`, `thumbnail_url`, `community_id`, `community_name`. Attach the snapshot to a mobile notification like this:
+Every newly observed access event fires a `myq_community_access` event on the HA event bus with `event`, `device_name`, `serial_number`, `timestamp`, `video_url`, `thumbnail_url`, `community_id`, `community_name`. Notify on **every** event and attach the camera media only when the event has it:
 
 ```yaml
 automation:
-  - alias: "Notify on new myQ access event with snapshot"
+  - alias: "Notify on new myQ access event"
     trigger:
       - platform: event
         event_type: myq_community_access
     condition:
-      # only events that have a camera thumbnail
-      - condition: template
-        value_template: "{{ trigger.event.data.thumbnail_url not in ('', none) }}"
       # only events from the last 5 minutes (after a restart the first poll
       # re-announces the current history window, so guard against replays)
       - condition: template
         value_template: "{{ as_timestamp(trigger.event.data.timestamp) > as_timestamp(now()) - 300 }}"
     action:
-      - service: notify.mobile_app_your_phone   # your notify target
-        data:
-          title: "{{ trigger.event.data.device_name }} — {{ trigger.event.data.event }}"
-          message: "{{ trigger.event.data.timestamp }}"
-          data:
-            image: "{{ trigger.event.data.thumbnail_url }}"
-            video: "{{ trigger.event.data.video_url }}"   # Android companion app
-            clickAction: "/lovelace/0"
+      - choose:
+          # event has a camera clip: attach snapshot + video
+          - conditions:
+              - condition: template
+                value_template: "{{ trigger.event.data.thumbnail_url not in ('', none) }}"
+            sequence:
+              - service: notify.mobile_app_your_phone   # your notify target
+                data:
+                  title: "{{ trigger.event.data.device_name }} — {{ trigger.event.data.event }}"
+                  message: "{{ trigger.event.data.timestamp }}"
+                  data:
+                    image: "{{ trigger.event.data.thumbnail_url }}"
+                    video: "{{ trigger.event.data.video_url }}"   # ~30 s mp4 clip, Android companion app
+                    clickAction: "/lovelace/0"
+        # no camera clip: plain text notification
+        default:
+          - service: notify.mobile_app_your_phone
+            data:
+              title: "{{ trigger.event.data.device_name }} — {{ trigger.event.data.event }}"
+              message: "{{ trigger.event.data.timestamp }}"
 ```
 
-`image` works on both iOS and Android companion apps; `video` (mp4 clip) on Android. The URLs are absolute (myQ video host) and authorized by their `shareCode`, so the phone loads them directly — note the link is bearer-less, treat it as sensitive while valid.
+`image` works on both iOS and Android companion apps; `video` (the ~30 s mp4 clip, ~8 MB) on Android. The URLs are absolute (myQ video host) and authorized by their `shareCode`, so the phone loads them directly — note the link is bearer-less, treat it as sensitive while valid.
 
 ## Dashboard card
 
@@ -120,13 +129,16 @@ content: |
     {% if e.thumbnail_url %}
     ![snapshot]({{ e.thumbnail_url }})
     {% endif %}
+    {% if e.video_url %}
+    [▶ play ~30 s clip]({{ e.video_url }})
+    {% endif %}
   {% endfor %}
   {% else %}
   No access events yet.
   {% endif %}
 ```
 
-The `thumbnail_url` / `video_url` values are absolute URLs on myQ's video host (`web.tend-us.video.myq.com`) and carry a `shareCode`, so the dashboard browser loads them directly — no token needed. For the *latest* snapshot per gate/door, a grid of picture cards works too:
+The `thumbnail_url` / `video_url` values are absolute URLs on myQ's video host (`web.tend-us.video.myq.com`) and carry a `shareCode`, so the dashboard browser loads them directly — no token needed. Each event clip is a **~30 second mp4** (~8 MB, `video/mp4`; the "gif" look in notifications is just the phone's inline preview of the clip). The built-in markdown card can't embed a `<video>` tag (it's sanitized), so the card links the clip — tapping it plays the mp4 in a browser tab. For inline playback inside a card you'd need a custom card (e.g. a video-capable card via HACS). For the *latest* snapshot per gate/door, a grid of picture cards works too:
 
 ```yaml
 type: grid
