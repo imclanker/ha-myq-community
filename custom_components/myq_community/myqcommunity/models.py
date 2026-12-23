@@ -94,3 +94,67 @@ class HistoryEvent:
             thumbnail_url=d.get("thumbnail_url") or d.get("thumbnailUrl") or "",
             raw=d,
         )
+
+
+@dataclass
+class GuestPass:
+    """One guest/visitor pass (an "event" in the guest-access API)."""
+
+    id: str
+    event_name: str = ""        # pass name, e.g. "Pizza Delivery"
+    url: str = ""               # shareable pass URL, e.g. https://pass.myq.com/...
+    status: str = ""            # e.g. "active", "expired", "cancelled"
+    type: str = ""              # e.g. "delivery", "temp", "recurring", "visitor"
+    guest_name: str = ""
+    guest_phone: str = ""
+    entry_code: str = ""        # PIN the guest uses at the keypad
+    access_points: list = field(default_factory=list)   # [{serial_number, name}]
+    recurrence: dict = field(default_factory=dict)      # recurrence window
+    host_name: str = ""         # who created the pass
+    raw: dict = field(default_factory=dict)
+
+    @classmethod
+    def from_json(cls, d: dict) -> "GuestPass":
+        guest = d.get("guest") or {}
+        host = d.get("host") or {}
+        created_by = d.get("created_by") or {}
+        return cls(
+            id=d.get("id", ""),
+            event_name=d.get("event_name") or d.get("passName") or "",
+            url=d.get("url", ""),
+            status=d.get("status", ""),
+            type=d.get("type", ""),
+            guest_name=guest.get("name", ""),
+            guest_phone=guest.get("phone", ""),
+            entry_code=guest.get("entry_code", ""),
+            access_points=d.get("access_points") or d.get("accessPoints") or [],
+            recurrence=d.get("recurrence") or {},
+            host_name=f"{host.get('given_name', '')} {host.get('surname', '')}".strip()
+            or f"{created_by.get('first_name', '')} {created_by.get('last_name', '')}".strip(),
+            raw=d,
+        )
+
+
+@dataclass
+class Announcement:
+    """One community announcement (from the announcements host)."""
+
+    id: str
+    message: str = ""
+    author: str = ""
+    to: str = ""                # target audience string
+    sent_date: str = ""        # ISO-8601 UTC
+    target_type: str = ""
+    raw: dict = field(default_factory=dict)
+
+    @classmethod
+    def from_json(cls, d: dict) -> "Announcement":
+        return cls(
+            id=str(d.get("id", "")),
+            message=d.get("message", ""),
+            author=d.get("author", ""),
+            to=d.get("to", ""),
+            sent_date=d.get("sent_date", ""),
+            target_type=d.get("target_type", ""),
+            raw=d,
+        )

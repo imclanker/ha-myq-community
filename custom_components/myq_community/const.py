@@ -23,3 +23,7 @@ EVENT_MYQ_ACCESS = f"{DOMAIN}_access"
 
 # Service returning the access history (like the app's History screen).
 SERVICE_GET_HISTORY = "get_history"
+
+# Guest-pass services.
+SERVICE_CREATE_GUEST_PASS = "create_guest_pass"
+SERVICE_DELETE_GUEST_PASS = "delete_guest_pass"

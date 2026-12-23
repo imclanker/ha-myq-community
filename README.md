@@ -16,6 +16,8 @@ A Home Assistant custom integration (HACS-ready) that controls **myQ Community**
 - **Access history**: per-device *Last access* timestamp sensors and a *Snapshot* image entity showing the camera thumbnail of the latest access event
 - **Activity sensor** per community: events in the last 24h plus the 20 most recent events
 - **`myq_community_access` event bus feed** for automations: every newly observed unlock fires an event with `event`, `device_name`, `serial_number`, `timestamp`, `video_url`, `thumbnail_url` (camera clip/still, when the device has a camera), `community_id`, and `community_name`
+- **Guest passes** (the app's Guest Pass tab): a *guest passes* sensor per community plus `create_guest_pass` / `delete_guest_pass` services
+- **Community announcements** (the app's Community tab): an *announcements* sensor per community with the latest message and the full list
 
 ## Installation
 
@@ -55,6 +57,8 @@ The first successful login stores a refresh token. Home Assistant restarts after
 | `image` | *Snapshot* | Latest camera snapshot of the device's most recent access event (attributes include `thumbnail_url` / `video_url`) |
 | `sensor` | *<Community> activity* | Access events in the last 24h + 20 most recent events (each with `video_url` / `thumbnail_url` when available) |
 | event bus | `myq_community_access` | Fired for every newly observed access event (automation trigger) |
+| `sensor` | *<Community> guest passes* | Count of active passes; `passes` attribute lists each pass (id, name, type, status, share `url`, `entry_code`, guest name/phone, access points, recurrence) plus `max_events` |
+| `sensor` | *<Community> announcements* | Count of announcements; `latest` (id/message/author/sent_date/to) and full `announcements` list |
 
 ## Services
 
@@ -112,6 +116,31 @@ automation:
 ```
 
 `image` works on both iOS and Android companion apps; `video` (the ~30 s mp4 clip, ~8 MB) on Android. The URLs are absolute (myQ video host) and authorized by their `shareCode`, so the phone loads them directly — note the link is bearer-less, treat it as sensitive while valid.
+
+### `myq_community.create_guest_pass`
+Creates a guest/visitor pass (like the app's Guest Pass → Create). Fields: `community_id` (optional), `pass_name`, `pass_type` (`temp`/`delivery`/`recurring`/`visitor`, default `temp`), `guest_name`, optional `phone`, `entry_code`, `business_name`, `access_points` (list of device serial numbers the pass can open — see the guest-pass-devices/entrances list), and `recurrence` (dict, e.g. `{"recurrence_type": "once", "start_date": "2026-01-01", "start_time": "09:00:00", "end_date": "2026-01-02", "duration": "10.00:00:00", "weekly_days": []}`). Returns the created pass with its share `url` and `entry_code`.
+
+```yaml
+action: myq_community.create_guest_pass
+response_variable: pass
+action_response: pass
+data:
+  community_id: COMM-0001-0000-0000-000000000000
+  pass_name: "Dentist appointment"
+  pass_type: temp
+  guest_name: "Dr Smith"
+  phone: "+15551234567"
+  access_points: ["ZCAP-0001-0001-0000-000000000001"]
+```
+
+### `myq_community.delete_guest_pass`
+Deletes a pass by `pass_id` (get IDs from the guest passes sensor's `passes` attribute). Optional `community_id`.
+
+```yaml
+action: myq_community.delete_guest_pass
+data:
+  pass_id: "VPASS-0001-0000-0000-000000000001"
+```
 
 ## Dashboard card
 

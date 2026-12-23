@@ -21,3 +21,90 @@ get_history:
           min: 1
           max: 500
           mode: box
+
+create_guest_pass:
+  name: Create guest pass
+  description: >-
+    Creates a guest/visitor pass for a community (the app's Guest Pass tab).
+    Returns the created pass with its share URL and entry code.
+  fields:
+    community_id:
+      name: Community ID
+      description: Community to create the pass in; omit for the first community.
+      required: false
+      selector:
+        text:
+    pass_name:
+      name: Pass name
+      description: Label for the pass, e.g. "Pizza Delivery".
+      required: true
+      selector:
+        text:
+    pass_type:
+      name: Pass type
+      description: Type of pass.
+      required: false
+      default: temp
+      selector:
+        select:
+          options:
+            - temp
+            - delivery
+            - recurring
+            - visitor
+    guest_name:
+      name: Guest name
+      description: Name of the guest.
+      required: true
+      selector:
+        text:
+    phone:
+      name: Guest phone
+      description: Guest phone number (pass link is sent by SMS/email when set).
+      required: false
+      selector:
+        text:
+    entry_code:
+      name: Entry code
+      description: Optional PIN the guest uses at the keypad.
+      required: false
+      selector:
+        text:
+    business_name:
+      name: Business name
+      description: For delivery/business passes.
+      required: false
+      selector:
+        text:
+    access_points:
+      name: Access points
+      description: Serial numbers of the doors/gates the pass can open.
+      required: false
+      selector:
+        object:
+    recurrence:
+      name: Recurrence window
+      description: >-
+        Optional dict, e.g. {"recurrence_type": "once", "start_date":
+        "2026-01-01", "start_time": "09:00:00", "end_date": "2026-01-02",
+        "duration": "10.00:00:00", "weekly_days": []}.
+      required: false
+      selector:
+        object:
+
+delete_guest_pass:
+  name: Delete guest pass
+  description: Deletes a guest pass by its ID (see the guest passes sensor attributes).
+  fields:
+    community_id:
+      name: Community ID
+      description: Community the pass belongs to; omit for the first community.
+      required: false
+      selector:
+        text:
+    pass_id:
+      name: Pass ID
+      description: The pass/event ID, e.g. VPASS-0001-... or EVNT-...
+      required: true
+      selector:
+        text:

@@ -68,6 +68,14 @@ async def async_setup_entry(
         MyQCommunityActivitySensor(coordinator, entry, community.id, community.name)
         for community in coordinator.communities
     )
+    entities.extend(
+        MyQGuestPassesSensor(coordinator, entry, community.id, community.name)
+        for community in coordinator.communities
+    )
+    entities.extend(
+        MyQAnnouncementsSensor(coordinator, entry, community.id, community.name)
+        for community in coordinator.communities
+    )
     async_add_entities(entities)
 
 
@@ -192,5 +200,136 @@ class MyQCommunityActivitySensor(SensorEntity):
                     "thumbnail_url": event.thumbnail_url or None,
                 }
                 for event in events[:20]
+            ],
+        }
+
+
+class MyQGuestPassesSensor(SensorEntity):
+    """Guest passes for one community (the app's Guest Pass tab)."""
+
+    _attr_icon = "mdi:ticket-account"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "active"
+
+    def __init__(
+        self,
+        coordinator: MyQCommunityCoordinator,
+        entry: ConfigEntry,
+        community_id: str,
+        community_name: str,
+    ) -> None:
+        """Initialize the guest passes sensor."""
+        self.coordinator = coordinator
+        self._community_id = community_id
+        self._community_name = community_name
+        self._attr_unique_id = f"{entry.entry_id}_{community_id}_guest_passes"
+        self._attr_name = f"{community_name} guest passes"
+
+    @property
+    def available(self) -> bool:
+        """Available when the coordinator updated successfully."""
+        return self.coordinator.last_update_success
+
+    def _data(self) -> dict[str, Any]:
+        return self.coordinator.guest_passes_by_community.get(self._community_id, {})
+
+    @property
+    def native_value(self) -> int:
+        """Number of active passes."""
+        passes = self._data().get("passes", [])
+        return sum(1 for p in passes if str(p.status).lower() == "active")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """All fetched passes plus community limits."""
+        data = self._data()
+        passes = data.get("passes", [])
+        meta = data.get("meta", {})
+        return {
+            "community_id": self._community_id,
+            "community": self._community_name,
+            "total_fetched": len(passes),
+            "max_events": meta.get("max_events"),
+            "check_in_mode": (meta.get("check_in") or {}).get("mode"),
+            "passes": [
+                {
+                    "id": p.id,
+                    "name": p.event_name,
+                    "type": p.type,
+                    "status": p.status,
+                    "url": p.url or None,
+                    "guest_name": p.guest_name or None,
+                    "guest_phone": p.guest_phone or None,
+                    "entry_code": p.entry_code or None,
+                    "access_points": p.access_points,
+                    "recurrence": p.recurrence or None,
+                    "host": p.host_name or None,
+                }
+                for p in passes
+            ],
+        }
+
+
+class MyQAnnouncementsSensor(SensorEntity):
+    """Community announcements (the app's Community tab)."""
+
+    _attr_icon = "mdi:bullhorn"
+
+    def __init__(
+        self,
+        coordinator: MyQCommunityCoordinator,
+        entry: ConfigEntry,
+        community_id: str,
+        community_name: str,
+    ) -> None:
+        """Initialize the announcements sensor."""
+        self.coordinator = coordinator
+        self._community_id = community_id
+        self._community_name = community_name
+        self._attr_unique_id = f"{entry.entry_id}_{community_id}_announcements"
+        self._attr_name = f"{community_name} announcements"
+
+    @property
+    def available(self) -> bool:
+        """Available when the coordinator updated successfully."""
+        return self.coordinator.last_update_success
+
+    def _items(self) -> list[Any]:
+        return self.coordinator.announcements_by_community.get(self._community_id, [])
+
+    @property
+    def native_value(self) -> int:
+        """Number of announcements fetched."""
+        return len(self._items())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Latest announcement plus the full list."""
+        items = self._items()
+        latest = items[0] if items else None
+        return {
+            "community_id": self._community_id,
+            "community": self._community_name,
+            "latest": (
+                {
+                    "id": latest.id,
+                    "message": latest.message,
+                    "author": latest.author,
+                    "sent_date": latest.sent_date,
+                    "to": latest.to,
+                }
+                if latest
+                else None
+            ),
+            "announcements": [
+                {
+                    "id": a.id,
+                    "message": a.message,
+                    "author": a.author,
+                    "to": a.to,
+                    "sent_date": a.sent_date,
+                    "target_type": a.target_type,
+                }
+                for a in items
             ],
         }

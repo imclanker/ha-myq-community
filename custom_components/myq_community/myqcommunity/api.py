@@ -328,6 +328,153 @@ class MyQCommunity:
                 e.thumbnail_url = self._abs_media(e.thumbnail_url)
         return out
 
+    # ------------------------------------------------------------------
+    # Guest passes (guest-access host: "events" are visitor passes)
+    # ------------------------------------------------------------------
+    async def guest_passes(
+        self, account_id: str, status: str | None = None, limit: int | None = 100
+    ) -> dict:
+        """GET /api/v6/communities/{accountId}/events on the guest-access host.
+
+        Lists visitor/guest passes. Returns a dict with ``meta`` (check_in,
+        max_events, limits, total_count) and ``passes`` (list[GuestPass]).
+        ``status`` filters e.g. "active". Follows the ``continue`` cursor.
+        Source: app endpoints ``api/v6/communities/{accountId}/events`` and
+        the bundled visitor-passes fixtures.
+        """
+        from .models import GuestPass
+
+        out: list[GuestPass] = []
+        cursor: str | None = None
+        meta: dict = {}
+        while True:
+            params: dict = {}
+            if status:
+                params["status"] = status
+            if cursor:
+                params["continue"] = cursor
+            if limit is not None:
+                params["limit"] = min(limit - len(out), 100) if limit else 100
+            resp = await self._request(
+                "GET",
+                "guest_access",
+                f"{const.API_VERSION}/communities/{account_id}/events",
+                params=params,
+            )
+            data = resp.json()
+            meta = {k: v for k, v in data.items() if k not in ("items",)}
+            items = _items(data)
+            out.extend(GuestPass.from_json(e) for e in items)
+            cursor = data.get("continue") if isinstance(data, dict) else None
+            if not cursor or not items or (limit is not None and len(out) >= limit):
+                break
+        if limit is not None:
+            out = out[:limit]
+        return {"meta": meta, "passes": out}
+
+    async def create_guest_pass(
+        self,
+        account_id: str,
+        pass_name: str,
+        pass_type: str,
+        guest_name: str,
+        phone: str | None = None,
+        entry_code: str | None = None,
+        business_name: str | None = None,
+        access_points: list | None = None,
+        recurrence: dict | None = None,
+    ) -> GuestPass:
+        """POST /api/v6/communities/{accountId}/events on the guest-access host.
+
+        Creates a guest pass. Body keys (from the app's GuestEventBody):
+        ``passName``, ``type``, ``guest`` {name, phone, entry_code,
+        business_name}, ``accessPoints`` [{serial_number}], ``recurrence``
+        {recurrence_type, start_date, start_time, end_date, duration,
+        weekly_days}. Returns the created pass.
+        """
+        from .models import GuestPass
+
+        guest: dict = {"name": guest_name}
+        if phone:
+            guest["phone"] = phone
+        if entry_code:
+            guest["entry_code"] = entry_code
+        if business_name:
+            guest["business_name"] = business_name
+        body: dict = {
+            "passName": pass_name,
+            "type": pass_type,
+            "guest": guest,
+            "accessPoints": [
+                {"serial_number": ap} if isinstance(ap, str) else ap
+                for ap in (access_points or [])
+            ],
+        }
+        if recurrence:
+            body["recurrence"] = recurrence
+        resp = await self._request(
+            "POST",
+            "guest_access",
+            f"{const.API_VERSION}/communities/{account_id}/events",
+            json=body,
+        )
+        data = resp.json()
+        item = data.get("item") if isinstance(data, dict) else None
+        if isinstance(item, dict):
+            return GuestPass.from_json(item)
+        return GuestPass.from_json(data if isinstance(data, dict) else {})
+
+    async def delete_guest_pass(self, account_id: str, pass_id: str) -> bool:
+        """DELETE /api/v6/communities/{accountId}/events/{eventId} (guest-access host)."""
+        resp = await self._request(
+            "DELETE",
+            "guest_access",
+            f"{const.API_VERSION}/communities/{account_id}/events/{pass_id}",
+        )
+        return resp.status_code < 400
+
+    async def guest_entrances(self, account_id: str) -> list[dict]:
+        """GET /api/v6/communities/{accountId}/devices on the guest-access host.
+
+        The access points a guest pass can open (gates, doors, elevators,
+        amenities): ``[{serial_number, name, kind, zone}]``.
+        """
+        resp = await self._request(
+            "GET",
+            "guest_access",
+            f"{const.API_VERSION}/communities/{account_id}/devices",
+        )
+        return _items(resp.json())
+
+    # ------------------------------------------------------------------
+    # Community announcements (announcements host)
+    # ------------------------------------------------------------------
+    async def announcements(self, account_id: str, limit: int | None = 50) -> list:
+        """GET /api/v6/communities/{accountId}/announcements/filter (announcements host).
+
+        Returns list[Announcement], newest first. Source: app endpoint
+        ``api/v6/communities/{accountId}/announcements/filter`` and the bundled
+        announcements fixtures ({count, items: [{id, message, author, to,
+        sent_date, target_type}]}).
+        """
+        from .models import Announcement
+
+        params: dict = {}
+        if limit is not None:
+            params["limit"] = limit
+        resp = await self._request(
+            "GET",
+            "announcements",
+            f"{const.API_VERSION}/communities/{account_id}/announcements/filter",
+            params=params or None,
+        )
+        data = resp.json()
+        items = _items(data)
+        out = [Announcement.from_json(e) for e in items]
+        if limit is not None:
+            out = out[:limit]
+        return out
+
     def _abs_media(self, url: str) -> str:
         """Resolve a media URL: relative paths go to the media host (web.tend-us.video.myq.com)."""
         if url.startswith(("http://", "https://")):

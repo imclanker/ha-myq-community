@@ -48,6 +48,9 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self.communities: list[Any] = []
         # Flattened history, newest first: community_id -> events list.
         self.history_by_community: dict[str, list[Any]] = {}
+        # Guest passes and announcements: community_id -> data.
+        self.guest_passes_by_community: dict[str, dict[str, Any]] = {}
+        self.announcements_by_community: dict[str, list[Any]] = {}
         self._seen_event_ids: set[str] = set()
 
     @property
@@ -100,6 +103,8 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             devices: dict[str, dict[str, Any]] = {}
             communities = []
             history_by_community: dict[str, list[Any]] = {}
+            guest_passes_by_community: dict[str, dict[str, Any]] = {}
+            announcements_by_community: dict[str, list[Any]] = {}
             for community in await self.client.communities():
                 communities.append(community)
                 for device in await self.client.locks(community.id):
@@ -113,8 +118,29 @@ class MyQCommunityCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 )
                 history_by_community[community.id] = history
                 self._async_fire_new_events(community, history)
+                # Guest passes + announcements are best-effort: a community
+                # without those features (or a transient error) must not break
+                # the whole poll.
+                try:
+                    guest_passes_by_community[community.id] = (
+                        await self.client.guest_passes(community.id)
+                    )
+                except MyQError as err:
+                    _LOGGER.debug(
+                        "guest passes unavailable for %s: %s", community.name, err
+                    )
+                try:
+                    announcements_by_community[community.id] = (
+                        await self.client.announcements(community.id)
+                    )
+                except MyQError as err:
+                    _LOGGER.debug(
+                        "announcements unavailable for %s: %s", community.name, err
+                    )
             self.communities = communities
             self.history_by_community = history_by_community
+            self.guest_passes_by_community = guest_passes_by_community
+            self.announcements_by_community = announcements_by_community
             return devices
         except MyQAuthError as err:
             raise ConfigEntryAuthFailed from err
