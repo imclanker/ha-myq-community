@@ -12,7 +12,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN, EVENT_MYQ_ACCESS
-from .myqcommunity import MyQAuthError, MyQCommunity, MyQRequestError
+from .myqcommunity import MyQAuthError, MyQCommunity, MyQError, MyQRequestError
 
 _LOGGER = logging.getLogger(__name__)
 
